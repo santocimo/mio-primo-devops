@@ -1,0 +1,55 @@
+id: businessregistry-private-pilot
+name: BusinessRegistry private pilot
+description: Isolated pilot using generated credentials and synthetic data only.
+components:
+  mysql:
+    - name: businessreg-mysql
+      plan: sm-1
+  apps:
+    - name: backend
+      plan: sa-1-1
+      public: false
+      replicas: 1
+      httpPort: 80
+      deploymentSource:
+        type: upload
+        upload:
+          path: .
+          dockerfilepath: Dockerfile
+      envVars:
+        - name: APP_ENV
+          value: production
+        - name: APP_DEBUG
+          value: "false"
+        - name: APP_TOKEN_SECRET
+          value: GENERATE_ME_64
+        - name: ADMIN_INITIAL_PASSWORD
+          value: GENERATE_ME_32
+        - name: CSRF_PROTECTION
+          value: "true"
+        - name: LOG_LEVEL
+          value: warning
+        - name: DB_HOST
+          value: $(BUSINESSREG_MYSQL_MYSQL_HOST)
+        - name: DB_PORT
+          value: $(BUSINESSREG_MYSQL_MYSQL_PORT)
+        - name: DB_NAME
+          value: $(BUSINESSREG_MYSQL_MYSQL_DATABASE)
+        - name: DB_USER
+          value: $(BUSINESSREG_MYSQL_MYSQL_USER)
+        - name: DB_PASSWORD
+          value: $(BUSINESSREG_MYSQL_MYSQL_PASSWORD)
+    - name: frontend
+      plan: sa-2-2
+      public: true
+      replicas: 1
+      httpPort: 80
+      healthCheckPath: /
+      deploymentSource:
+        type: upload
+        upload:
+          path: ./app-mobile
+          dockerfilepath: Dockerfile
+      envVars:
+        - name: API_HOST
+          value: app-backend-service

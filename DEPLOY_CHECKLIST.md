@@ -1,8 +1,23 @@
 # Checklist di deploy (produzione)
 
-## Stato tecnico aggiornato al 26 novembre 2026
+## Stato tecnico aggiornato al 27 novembre 2026
 
 Preparata una configurazione di produzione separata, non avviata e non pubblicata. Non contiene dominio o credenziali reali. Per il rilascio restano necessari DNS e segreti creati sul provider scelto.
+
+### Candidato PaaS per pilot sintetico: Hostim.dev
+
+`hostim-pilot.template.yml` è una variante separata da `compose.production.yml`: due app (backend privato e frontend pubblico), MySQL gestito e segreti generati dalla piattaforma. Non trasferire dati locali e usare solo dati fittizi.
+
+- [x] Template validato offline con Hostim CLI e adattato al MySQL già creato (`businessreg-mysql`); i riferimenti app usano i placeholder derivati dal nome del servizio.
+- [x] Compatibilità dei test PHP verificata contro MySQL 8.4 isolato: 40 test, 159 assertion; il container temporaneo è stato rimosso.
+- [x] Frontend Docker costruito; Nginx validato con upstream Docker locale e hostname interno previsto da Hostim; smoke HTTP frontend 200.
+- [x] Immagini Docker backend e frontend costruite localmente come `businessregistry-backend:pilot` e `businessregistry-frontend:pilot`; non caricate su registry.
+- [x] Creato il progetto Hostim `businessregistry-pilot` in `eu-center` e il MySQL `businessreg-mysql` (piano `sm-1`, 1 GB, €1/mese). Dashboard al 27 novembre 2026: costo previsto €1/mese, costo maturato €0; nessun dato locale o reale importato.
+- [ ] Creare/deployare backend privato e frontend pubblico dalle immagini corrette; non usare l'immagine segnaposto `nginx:latest`.
+- [ ] Verificare su Hostim DNS interno tra app, HTTPS, login e flussi E2E con soli dati fittizi.
+- [ ] Prima di attivare le app, ricontrollare il riepilogo: piani previsti `sa-1-1` (€2,50/mese) e `sa-2-2` (€4,50/mese), per un totale di €8/mese IVA esclusa (€9,76 includendo il 22% italiano), senza dominio proprio.
+- [ ] Chiarire con Hostim la policy effettiva dei backup: la pagina prezzi parla di backup giornalieri, il DPA di backup orari con retention di 7 giorni. I termini non garantiscono uptime o performance.
+- [ ] Rivedere DPA, sub-responsabili e condizioni del provider prima di dati reali.
 
 - [x] La build Angular di produzione sostituisce `environment.ts` con `environment.prod.ts` e usa API same-origin, senza hostname dimostrativi.
 - [x] Il contesto Docker PHP è in allowlist: non copia la home, `.env`, file personali, test o documentazione. Composer crea un autoloader di produzione senza dipendenze `dev`.
@@ -15,7 +30,7 @@ Preparata una configurazione di produzione separata, non avviata e non pubblicat
 - [x] Aggiornati Angular, Ionic e Capacitor; build frontend di produzione riuscita e `npm audit` non segnala vulnerabilità.
 - [ ] La build APK Android non è stata eseguita perché l'ambiente non dispone di Android SDK. Migrazione Capacitor e `cap sync` completati; Gradle wrapper 8.13 verificato con JDK 21.
 - [ ] Creare `.env.production` e i file dei segreti fuori dal repository con valori nuovi; non riutilizzare credenziali di sviluppo potenzialmente esposte.
-- [ ] Scegliere dominio/provider, configurare DNS/firewall e verificare l'emissione HTTPS reale prima di accettare dati.
+- [ ] Decidere se usare il dominio temporaneo Hostim o acquistare un dominio proprio; verificare DNS e HTTPS prima di accettare dati.
 - [ ] Avviare il backup pianificato su hosting e dimostrare un ripristino su database isolato.
 - [ ] Verificare che il rilascio includa gli ultimi fix RBAC; eseguire E2E e smoke test su un database di prova, non sul database locale.
 - [ ] Non trasferire dati locali in produzione. Il database Compose di produzione usa un volume nuovo e separato.

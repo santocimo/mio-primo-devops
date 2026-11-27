@@ -1,6 +1,18 @@
 # Ripresa progetto BusinessRegistry
 
-Aggiornato il 2026-11-23. Leggere anche `RIPRENDI_QUI_NEXT.txt` nella home e `SESSION_HANDOFF.md`.
+Aggiornato il 2026-11-27. Leggere anche `RIPRENDI_QUI_NEXT.txt` nella home e `SESSION_HANDOFF.md`.
+
+## Hostim pilot — stato al 2026-11-27
+
+- Progetto trial `businessregistry-pilot` creato in `eu-center`; nessun metodo di pagamento aggiunto.
+- MySQL gestito `businessreg-mysql`: piano `sm-1`, 1 GB, €1/mese. Dashboard: €1/mese previsto, €0 maturati.
+- Nessuna app Hostim creata; nessun codice, immagine Docker, segreto o database locale caricato. Nessun volume aggiuntivo.
+- Immagini locali costruite: `businessregistry-backend:pilot` e `businessregistry-frontend:pilot`.
+- `hostim-pilot.template.yml` è validato offline e allineato al nome del MySQL esistente. Per evitare un secondo database, l'eventuale applicazione deve saltare le risorse già presenti e verificare il riepilogo prima di confermare.
+- La console “Create New App” accetta un riferimento a un'immagine Docker, non i tag locali; `nginx:latest` è solo un segnaposto. Non creare app con l'immagine predefinita.
+- Per il pilot non servono volumi: il database gestito ha storage proprio; il backend scrive log locali in `/var/www/html/logs`, non persistenti dopo la ricreazione del container.
+- Manutenzione annunciata in `eu-center`: sabato 28 novembre 2026, 07:00–10:00 UTC (08:00–11:00 CET).
+- Riprendere da `DEPLOY_CHECKLIST.md`. Prima di qualunque test web servono backend privato e frontend pubblico, solo dati fittizi, nessun pagamento reale.
 
 ## Database locale corretto: attenzione
 
