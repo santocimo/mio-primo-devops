@@ -1,12 +1,22 @@
 # Session handoff
 
-Aggiornato il 2026-11-26. Le note qui sotto sono lo stato più recente e prevalgono sulle note storiche successive. Per la ripresa operativa vedere anche `RIPRENDI_QUI.md` e `DEPLOY_CHECKLIST.md`.
+Aggiornato il 2026-11-28. Per la ripresa operativa vedere anche `RIPRENDI_QUI.md`, `DEPLOY_CHECKLIST.md` e `HOSTIM_PILOT_RUNBOOK.md`.
 
 ## Routine
 
 Aggiornare sempre questo handoff al termine del lavoro con attività completate, verifiche, stato di commit/deploy e prossimo passo. Non inserire segreti o dati personali.
 
-## Ultimo checkpoint
+## Ultimo checkpoint (2026-11-28)
+
+- Il pilot Hostim `businessregistry-pilot` è stato deployato e il login admin verificato. L'errore HTTP 500 era dovuto a `APP_TOKEN_SECRET` più corto di 32 caratteri; aggiornato il segreto locale e ridistribuito il backend.
+- Su richiesta esplicita dell'utente è stato eliminato l'intero progetto Hostim, compreso MySQL `businessreg-mysql`. La verifica successiva con `hostim projects ls` non ha mostrato risorse. Non sono stati importati dati locali né creati dati applicativi di test.
+- `/home/santo/.config/hostim/backend.env` resta conservato fuori dal repository con permessi `600`; i riferimenti DB sono obsoleti perché il database pilot è stato rimosso. Non riutilizzare i segreti del pilot per produzione.
+- Creato `HOSTIM_PILOT_RUNBOOK.md` con passaggi e comandi di deploy/diagnostica; aggiornati la sezione Hostim di `DEPLOY_CHECKLIST.md` e il presente handoff.
+- Durante il debug e la rimozione Hostim non è stato fatto alcun commit o push; le modifiche di lavoro sono incluse nel changeset di questa richiesta.
+- Verifiche: `composer test` superato (41 test, 69 asserzioni, 7 skip); build Docker di produzione per backend e frontend riuscite; immagine backend verificata senza `.env` o `backend.env`; `git diff --check` superato. Nessun database è stato avviato o modificato.
+- Prossimo passo tecnico: preparare un percorso E2E isolato che non scriva sul database di lavoro e completare i prerequisiti Android/iOS e produzione elencati in `DEPLOY_CHECKLIST.md`. Non pubblicare dati reali o pagamenti live senza le verifiche e decisioni richieste.
+
+## Checkpoint precedente (2026-11-26)
 
 - Il 26 novembre sono state committate e pushate le modifiche di preparazione deploy e migrazione frontend nel commit `95988d1` (`Prepare production deploy and modernize frontend`) sul branch `work/clean-app-2026-10-04`. Il push è riuscito. Questo handoff viene aggiornato e pushato separatamente per registrare lo stato finale.
 - Verifiche del checkpoint: build Angular di produzione e `npm audit` riusciti (0 vulnerabilità); PHPUnit 40 test / 67 asserzioni, 7 saltati perché dipendono da un DB di test isolato; `composer validate`, PHP lint e `git diff --check` riusciti. Il wrapper Android Gradle 8.13 è stato verificato con JDK 21; non è stata prodotta l'APK perché manca Android SDK. Le immagini Docker, la configurazione Compose e gli smoke test web/Apache erano già stati verificati nel checkpoint precedente.

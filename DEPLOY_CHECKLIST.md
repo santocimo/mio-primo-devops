@@ -1,23 +1,18 @@
 # Checklist di deploy (produzione)
 
-## Stato tecnico aggiornato al 27 novembre 2026
+## Stato tecnico aggiornato al 28 novembre 2026
 
 Preparata una configurazione di produzione separata, non avviata e non pubblicata. Non contiene dominio o credenziali reali. Per il rilascio restano necessari DNS e segreti creati sul provider scelto.
 
-### Candidato PaaS per pilot sintetico: Hostim.dev
+### Hostim.dev — pilot trial concluso
 
-`hostim-pilot.template.yml` è una variante separata da `compose.production.yml`: due app (backend privato e frontend pubblico), MySQL gestito e segreti generati dalla piattaforma. Non trasferire dati locali e usare solo dati fittizi.
-
-- [x] Template validato offline con Hostim CLI e adattato al MySQL già creato (`businessreg-mysql`); i riferimenti app usano i placeholder derivati dal nome del servizio.
-- [x] Compatibilità dei test PHP verificata contro MySQL 8.4 isolato: 40 test, 159 assertion; il container temporaneo è stato rimosso.
-- [x] Frontend Docker costruito; Nginx validato con upstream Docker locale e hostname interno previsto da Hostim; smoke HTTP frontend 200.
-- [x] Immagini Docker backend e frontend costruite localmente come `businessregistry-backend:pilot` e `businessregistry-frontend:pilot`; non caricate su registry.
-- [x] Creato il progetto Hostim `businessregistry-pilot` in `eu-center` e il MySQL `businessreg-mysql` (piano `sm-1`, 1 GB, €1/mese). Dashboard al 27 novembre 2026: costo previsto €1/mese, costo maturato €0; nessun dato locale o reale importato.
-- [ ] Creare/deployare backend privato e frontend pubblico dalle immagini corrette; non usare l'immagine segnaposto `nginx:latest`.
-- [ ] Verificare su Hostim DNS interno tra app, HTTPS, login e flussi E2E con soli dati fittizi.
-- [ ] Prima di attivare le app, ricontrollare il riepilogo: piani previsti `sa-1-1` (€2,50/mese) e `sa-2-2` (€4,50/mese), per un totale di €8/mese IVA esclusa (€9,76 includendo il 22% italiano), senza dominio proprio.
-- [ ] Chiarire con Hostim la policy effettiva dei backup: la pagina prezzi parla di backup giornalieri, il DPA di backup orari con retention di 7 giorni. I termini non garantiscono uptime o performance.
-- [ ] Rivedere DPA, sub-responsabili e condizioni del provider prima di dati reali.
+- [x] Creato il progetto trial `businessregistry-pilot` in `eu-center` con backend privato, frontend pubblico e MySQL gestito.
+- [x] Deploy e login verificati usando esclusivamente il pilot; il backend ha richiesto `APP_TOKEN_SECRET` di almeno 32 caratteri.
+- [x] Nessun dato locale è stato importato e non sono stati creati dati applicativi di test.
+- [x] Il 28 novembre 2026, su richiesta dell'utente, è stato eliminato l'intero progetto, incluso il database. La verifica `hostim projects ls` non ha mostrato risorse.
+- [x] Il file locale `/home/santo/.config/hostim/backend.env` è stato conservato fuori dal repository con permessi `600`. I valori DB appartengono al progetto eliminato e sono obsoleti; non riutilizzarli.
+- [ ] Prima di un futuro deploy Hostim, creare un nuovo progetto/database, generare credenziali nuove e ripetere i controlli di costo, privacy e backup.
+- [ ] Vedere `HOSTIM_PILOT_RUNBOOK.md` per i passaggi e i comandi ripetibili; l'ID del progetto pilot eliminato non è riutilizzabile.
 
 - [x] La build Angular di produzione sostituisce `environment.ts` con `environment.prod.ts` e usa API same-origin, senza hostname dimostrativi.
 - [x] Il contesto Docker PHP è in allowlist: non copia la home, `.env`, file personali, test o documentazione. Composer crea un autoloader di produzione senza dipendenze `dev`.

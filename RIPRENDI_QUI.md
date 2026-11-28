@@ -1,18 +1,15 @@
 # Ripresa progetto BusinessRegistry
 
-Aggiornato il 2026-11-27. Leggere anche `RIPRENDI_QUI_NEXT.txt` nella home e `SESSION_HANDOFF.md`.
+Aggiornato il 2026-11-28. Leggere anche `RIPRENDI_QUI_NEXT.txt` nella home e `SESSION_HANDOFF.md`.
 
-## Hostim pilot — stato al 2026-11-27
+## Hostim pilot — stato al 2026-11-28
 
-- Progetto trial `businessregistry-pilot` creato in `eu-center`; nessun metodo di pagamento aggiunto.
-- MySQL gestito `businessreg-mysql`: piano `sm-1`, 1 GB, €1/mese. Dashboard: €1/mese previsto, €0 maturati.
-- Nessuna app Hostim creata; nessun codice, immagine Docker, segreto o database locale caricato. Nessun volume aggiuntivo.
-- Immagini locali costruite: `businessregistry-backend:pilot` e `businessregistry-frontend:pilot`.
-- `hostim-pilot.template.yml` è validato offline e allineato al nome del MySQL esistente. Per evitare un secondo database, l'eventuale applicazione deve saltare le risorse già presenti e verificare il riepilogo prima di confermare.
-- La console “Create New App” accetta un riferimento a un'immagine Docker, non i tag locali; `nginx:latest` è solo un segnaposto. Non creare app con l'immagine predefinita.
-- Per il pilot non servono volumi: il database gestito ha storage proprio; il backend scrive log locali in `/var/www/html/logs`, non persistenti dopo la ricreazione del container.
-- Manutenzione annunciata in `eu-center`: sabato 28 novembre 2026, 07:00–10:00 UTC (08:00–11:00 CET).
-- Riprendere da `DEPLOY_CHECKLIST.md`. Prima di qualunque test web servono backend privato e frontend pubblico, solo dati fittizi, nessun pagamento reale.
+- Il progetto trial `businessregistry-pilot` è stato creato in `eu-center`, deployato e usato per verificare il login admin. Piani prima della rimozione: backend privato `sa-1-1`, frontend pubblico `sa-2-2`, MySQL `businessreg-mysql` `sm-1`.
+- Su richiesta esplicita dell'utente, il 28 novembre è stato eliminato l'intero progetto, incluso il database. `hostim projects ls` ha confermato che non restano risorse. L'ID storico era `hpr-6bcb544f` e non è riutilizzabile.
+- Nessun dato locale è stato importato né sono stati creati dati applicativi di test.
+- `/home/santo/.config/hostim/backend.env` resta conservato fuori dal repository con permessi `600`; le credenziali DB sono obsolete e non vanno riutilizzate. Creare nuove credenziali e segreti per il deploy definitivo.
+- Il runbook con i comandi e i passaggi è `HOSTIM_PILOT_RUNBOOK.md`; la checklist aggiornata è `DEPLOY_CHECKLIST.md`.
+- Per il login, `APP_TOKEN_SECRET` deve contenere almeno 32 caratteri. Non includere mai i valori dei segreti in note, commit o chat.
 
 ## Database locale corretto: attenzione
 

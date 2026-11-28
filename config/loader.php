@@ -5,24 +5,26 @@
  * Loads environment variables from .env file if it exists.
  */
 
-function load_environment_secret_files(array $secretNames): void
-{
-    foreach ($secretNames as $secretName) {
-        $secretFile = getenv($secretName . '_FILE');
-        if ($secretFile === false || $secretFile === '' || getenv($secretName) !== false) {
-            continue;
-        }
+if (!function_exists('load_environment_secret_files')) {
+    function load_environment_secret_files(array $secretNames): void
+    {
+        foreach ($secretNames as $secretName) {
+            $secretFile = getenv($secretName . '_FILE');
+            if ($secretFile === false || $secretFile === '' || getenv($secretName) !== false) {
+                continue;
+            }
 
-        if (!is_file($secretFile) || !is_readable($secretFile)) {
-            throw new RuntimeException('Unable to read configured secret file for ' . $secretName);
-        }
+            if (!is_file($secretFile) || !is_readable($secretFile)) {
+                throw new RuntimeException('Unable to read configured secret file for ' . $secretName);
+            }
 
-        $secretValue = file_get_contents($secretFile);
-        if ($secretValue === false) {
-            throw new RuntimeException('Unable to read configured secret file for ' . $secretName);
-        }
+            $secretValue = file_get_contents($secretFile);
+            if ($secretValue === false) {
+                throw new RuntimeException('Unable to read configured secret file for ' . $secretName);
+            }
 
-        putenv($secretName . '=' . rtrim($secretValue, "\r\n"));
+            putenv($secretName . '=' . rtrim($secretValue, "\r\n"));
+        }
     }
 }
 

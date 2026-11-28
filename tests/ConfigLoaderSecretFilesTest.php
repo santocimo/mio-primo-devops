@@ -6,6 +6,19 @@ require_once dirname(__DIR__) . '/config/loader.php';
 
 final class ConfigLoaderSecretFilesTest extends TestCase
 {
+    public function testLoaderCanBeIncludedMoreThanOnce(): void
+    {
+        $loaderPath = realpath(dirname(__DIR__) . '/config/loader.php');
+        self::assertNotFalse($loaderPath);
+
+        $command = escapeshellarg(PHP_BINARY)
+            . ' -r '
+            . escapeshellarg('require ' . var_export($loaderPath, true) . '; require ' . var_export($loaderPath, true) . ';');
+        exec($command . ' 2>&1', $output, $status);
+
+        self::assertSame(0, $status, implode("\n", $output));
+    }
+
     public function testLoadsSecretFromConfiguredFile(): void
     {
         $secretFile = tempnam(sys_get_temp_dir(), 'businessregistry-secret-');

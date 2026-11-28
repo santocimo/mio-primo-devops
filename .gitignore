@@ -47,6 +47,8 @@ phpunit.xml
 # Docker
 .docker/
 docker/
+!docker/
+!docker/apache-businessregistry.conf
 app-mobile/.angular/
 app-mobile/www/
 
