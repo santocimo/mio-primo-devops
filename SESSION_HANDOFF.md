@@ -12,7 +12,7 @@ Aggiornare sempre questo handoff al termine del lavoro con attività completate,
 - Su richiesta esplicita dell'utente è stato eliminato l'intero progetto Hostim, compreso MySQL `businessreg-mysql`. La verifica successiva con `hostim projects ls` non ha mostrato risorse. Non sono stati importati dati locali né creati dati applicativi di test.
 - `/home/santo/.config/hostim/backend.env` resta conservato fuori dal repository con permessi `600`; i riferimenti DB sono obsoleti perché il database pilot è stato rimosso. Non riutilizzare i segreti del pilot per produzione.
 - Creato `HOSTIM_PILOT_RUNBOOK.md` con passaggi e comandi di deploy/diagnostica; aggiornati la sezione Hostim di `DEPLOY_CHECKLIST.md` e il presente handoff.
-- Durante il debug e la rimozione Hostim non è stato fatto alcun commit o push; le modifiche di lavoro sono incluse nel changeset di questa richiesta.
+- Commit e push completati: `e59a5d6` (`Document Hostim pilot cleanup and fix loader inclusion`). Il commit Hostim precedente `e65697f` era già locale ed è stato incluso nel push; branch `work/clean-app-2026-10-04` allineato a `origin`, worktree pulito alla verifica.
 - Verifiche: `composer test` superato (41 test, 69 asserzioni, 7 skip); build Docker di produzione per backend e frontend riuscite; immagine backend verificata senza `.env` o `backend.env`; `git diff --check` superato. Nessun database è stato avviato o modificato.
 - Prossimo passo tecnico: preparare un percorso E2E isolato che non scriva sul database di lavoro e completare i prerequisiti Android/iOS e produzione elencati in `DEPLOY_CHECKLIST.md`. Non pubblicare dati reali o pagamenti live senza le verifiche e decisioni richieste.
 
