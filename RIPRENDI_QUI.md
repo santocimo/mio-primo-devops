@@ -1,6 +1,16 @@
 # Ripresa progetto BusinessRegistry
 
-Aggiornato il 2026-11-28. Leggere anche `RIPRENDI_QUI_NEXT.txt` nella home e `SESSION_HANDOFF.md`.
+Aggiornato il 2026-12-01. Leggere anche `RIPRENDI_QUI_NEXT.txt` nella home e `SESSION_HANDOFF.md`.
+
+## Sessione 2026-12-01 — verifiche pre-deploy in locale
+
+- Backup `scripts/db_backup.sh` ripristinato su MariaDB isolato: conteggi di tutte le 10 tabelle identici. Ripristino dimostrato.
+- Stack `compose.production.yml` provato con segreti finti (progetto `brprodtest`, poi eliminato): login OK, file nascosti 403, DB non esposto, nessun `.env` nell'immagine. PHPUnit 41 OK / 7 skipped.
+- Corretto: tabella `comuni` creata e popolata da `comuni.json` su DB nuovo (`ensureComuniSchema`); indice `idx_users_gym` su `users.gym_id` (anche `migrations/014_add_users_gym_index.sql`); deadlock in `api/account/delete.php` (retry x5) e backfill di `ensureGymSubscriptionsSchema` ora eseguiti solo se necessari.
+- E2E aggiornati (CF validi, suffissi unici, owner autonomi): 26/27 passano, fallisce solo il checkout Stripe per mancanza di chiavi `STRIPE_*`. Zero deadlock, stress 12x4 OK.
+- `santo_db_data` NON migrato: la migrazione 014 si applica con il rebuild dell'immagine; fare prima un nuovo backup. Al 2026-12-01 il DB locale ha 14 utenti e 7 attività (cambiati per nuove registrazioni, non indagato).
+- Ancora aperti: segreti nuovi, dominio/hosting (trial Hostim scaduto), pagine legali, Stripe live e test webhook con chiavi di test, backup pianificato su hosting.
+
 
 ## Hostim pilot — stato al 2026-11-28
 

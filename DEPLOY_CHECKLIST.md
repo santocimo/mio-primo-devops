@@ -26,8 +26,10 @@ Preparata una configurazione di produzione separata, non avviata e non pubblicat
 - [ ] La build APK Android non è stata eseguita perché l'ambiente non dispone di Android SDK. Migrazione Capacitor e `cap sync` completati; Gradle wrapper 8.13 verificato con JDK 21.
 - [ ] Creare `.env.production` e i file dei segreti fuori dal repository con valori nuovi; non riutilizzare credenziali di sviluppo potenzialmente esposte.
 - [ ] Decidere se usare il dominio temporaneo Hostim o acquistare un dominio proprio; verificare DNS e HTTPS prima di accettare dati.
-- [ ] Avviare il backup pianificato su hosting e dimostrare un ripristino su database isolato.
-- [ ] Verificare che il rilascio includa gli ultimi fix RBAC; eseguire E2E e smoke test su un database di prova, non sul database locale.
+- [x] Ripristino dimostrato su database isolato (2026-12-01).
+- [ ] Avviare il backup pianificato su hosting.
+- [x] E2E su stack di produzione di prova: 26/27 (2026-12-01); resta il checkout Stripe con chiavi di test.
+- [ ] Verificare che il rilascio includa gli ultimi fix RBAC.
 - [ ] Non trasferire dati locali in produzione. Il database Compose di produzione usa un volume nuovo e separato.
 
 I dettagli del server locale, compreso il volume corretto `santo_db_data`, restano in `RIPRENDI_QUI.md`. La configurazione Compose locale continua a essere solo per sviluppo.

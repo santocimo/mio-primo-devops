@@ -2,6 +2,14 @@ import { test, expect } from '@playwright/test';
 
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:4200';
 const API_BASE = process.env.E2E_API_BASE_URL ?? 'http://localhost:8083';
+// Codici fiscali fittizi con checksum valido
+const CF_1 = 'VRDLGU80A01H501Q';
+const CF_2 = 'BNCMRA80A01H501A';
+const CF_3 = 'NRIPLA80A01H501L';
+const CF_4 = 'RSSMRA80A01H501U';
+
+// La parte casuale evita collisioni di username/email tra test eseguiti in parallelo
+const uniqueSuffix = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 test('registrazione richiede città, telefono, codice fiscale e conferma password', async ({ page }) => {
   await page.goto(`${BASE}/register`);
@@ -39,7 +47,7 @@ test('registrazione richiede città, telefono, codice fiscale e conferma passwor
 });
 
 test('API registrazione rifiuta i nuovi campi obbligatori assenti o vuoti', async ({ request }) => {
-  const username = `validation.${Date.now().toString(36)}`;
+  const username = `validation.${uniqueSuffix()}`;
   const password = 'Test-Password123';
   const valid = {
     gym_name: 'Palestra Test', gym_category: 'gym', gym_address: 'Via Test 10',
@@ -68,7 +76,7 @@ test('API registrazione rifiuta i nuovi campi obbligatori assenti o vuoti', asyn
 });
 
 test('API registrazione accetta i campi obbligatori completi', async ({ request }) => {
-  const username = `validation.${Date.now().toString(36)}`;
+  const username = `validation.${uniqueSuffix()}`;
   const password = 'Test-Password123';
   const response = await request.post(`${API_BASE}/api/register.php`, {
     data: {
@@ -107,7 +115,7 @@ test('cancellazione attività conserva gli amministratori associati', async ({ r
   const adminUsername = process.env.E2E_ADMIN_USERNAME;
   const adminPassword = process.env.E2E_ADMIN_PASSWORD;
   test.skip(!adminUsername || !adminPassword, 'Set E2E_ADMIN_USERNAME and E2E_ADMIN_PASSWORD');
-  const suffix = Date.now().toString(36);
+  const suffix = uniqueSuffix();
   const username = `owner.${suffix}`;
   const secondaryAdmin = `admin.${suffix}`;
   const password = 'Test-Password123';
@@ -120,7 +128,7 @@ test('cancellazione attività conserva gli amministratori associati', async ({ r
   const registration = await request.post(`${API_BASE}/api/register.php`, { data: {
     gym_name: `Test ${suffix}`, gym_category: 'gym', gym_address: 'Via Test 10',
     gym_city: 'Milano', gym_phone: '0200000000', name: 'Laura', surname: 'Test',
-    codice_fiscale: 'TEST000000000001', email: `${username}@example.test`, username, password,
+    codice_fiscale: CF_1, email: `${username}@example.test`, username, password,
   } });
   const owner = await registration.json();
   expect(owner.success).toBe(true);
@@ -161,14 +169,14 @@ test('cancellazione attività conserva gli amministratori associati', async ({ r
 });
 
 test('il referente crea un operatore dalla gestione della propria attività', async ({ page, request }) => {
-  const suffix = Date.now().toString(36);
+  const suffix = uniqueSuffix();
   const username = `owner.${suffix}`;
   const operatorUsername = `operator.${suffix}`;
   const password = 'Test-Password123';
   const response = await request.post(`${API_BASE}/api/register.php`, { data: {
     gym_name: `Test ${suffix}`, gym_category: 'gym', gym_address: 'Via Test 10',
     gym_city: 'Milano', gym_phone: '0200000000', name: 'Laura', surname: 'Test',
-    codice_fiscale: 'TEST000000000001', email: `${username}@example.test`, username, password,
+    codice_fiscale: CF_1, email: `${username}@example.test`, username, password,
   } });
   const owner = await response.json();
   expect(owner.success).toBe(true);
@@ -215,14 +223,14 @@ test('il referente crea un operatore dalla gestione della propria attività', as
 });
 
 test('aggiornare la sede non confonde operatore e referente', async ({ request }) => {
-  const suffix = Date.now().toString(36);
+  const suffix = uniqueSuffix();
   const ownerUsername = `owner.${suffix}`;
   const operatorUsername = `operator.${suffix}`;
   const password = 'Test-Password123';
   const registration = await request.post(`${API_BASE}/api/register.php`, { data: {
     gym_name: `Test ${suffix}`, gym_category: 'salon', gym_address: 'Via Test 10',
     gym_city: 'Milano', gym_phone: '0200000000', name: 'Laura', surname: 'Test',
-    codice_fiscale: 'TEST000000000001', email: `${ownerUsername}@example.test`,
+    codice_fiscale: CF_1, email: `${ownerUsername}@example.test`,
     username: ownerUsername, password,
   } });
   const owner = await registration.json();
@@ -234,7 +242,7 @@ test('aggiornare la sede non confonde operatore e referente', async ({ request }
   try {
     const creation = await request.post(`${API_BASE}/api/users.php`, {
       headers: ownerHeaders,
-      data: { name: 'Marco Test', email: `${operatorUsername}@example.test`, username: operatorUsername, password, role: 'OPERATORE', tax_code: 'TEST000000000002' },
+      data: { name: 'Marco Test', email: `${operatorUsername}@example.test`, username: operatorUsername, password, role: 'OPERATORE', tax_code: CF_2 },
     });
     const created = await creation.json();
     expect(created.success).toBe(true);
@@ -263,7 +271,7 @@ test('aggiornare la sede non confonde operatore e referente', async ({ request }
     };
     const forbiddenUpdate = await request.put(`${API_BASE}/api/gyms.php/${owner.user.gym_id}`, {
       headers: { Authorization: `Bearer ${operatorToken}` },
-      data: { ...details, manager_name: 'Nome errato', manager_email: 'wrong@example.test', manager_cf: 'TEST000000000002' },
+      data: { ...details, manager_name: 'Nome errato', manager_email: 'wrong@example.test', manager_cf: CF_2 },
     });
     expect(forbiddenUpdate.status()).toBe(403);
     const update = await request.put(`${API_BASE}/api/gyms.php/${owner.user.gym_id}`, {
@@ -273,43 +281,43 @@ test('aggiornare la sede non confonde operatore e referente', async ({ request }
     const users = await (await request.get(`${API_BASE}/api/users.php`, { headers: ownerHeaders })).json();
     expect(users.find((u: { username: string }) => u.username === ownerUsername).name).toBe('Laura Test');
     expect(users.find((u: { username: string }) => u.username === operatorUsername).name).toBe('Marco Test');
-    expect(users.find((u: { username: string }) => u.username === ownerUsername).tax_code).toBe('TEST000000000001');
-    expect(users.find((u: { username: string }) => u.username === operatorUsername).tax_code).toBe('TEST000000000002');
+    expect(users.find((u: { username: string }) => u.username === ownerUsername).tax_code).toBe(CF_1);
+    expect(users.find((u: { username: string }) => u.username === operatorUsername).tax_code).toBe(CF_2);
     const gyms = await (await request.get(`${API_BASE}/api/gyms.php`, { headers: ownerHeaders })).json();
     expect(gyms[0].manager_username).toBe(ownerUsername);
-    expect(gyms[0].manager_cf).toBe('TEST000000000001');
+    expect(gyms[0].manager_cf).toBe(CF_1);
 
     const ownerUpdate = await request.put(`${API_BASE}/api/gyms.php/${owner.user.gym_id}`, {
       headers: ownerHeaders,
-      data: { ...details, manager_name: 'Laura Aggiornata', manager_email: `${ownerUsername}@example.test`, manager_cf: 'TEST000000000003' },
+      data: { ...details, manager_name: 'Laura Aggiornata', manager_email: `${ownerUsername}@example.test`, manager_cf: CF_3 },
     });
     expect((await ownerUpdate.json()).success).toBe(true);
     const updatedUsers = await (await request.get(`${API_BASE}/api/users.php`, { headers: ownerHeaders })).json();
     expect(updatedUsers.find((u: { username: string }) => u.username === ownerUsername).name).toBe('Laura Aggiornata');
-    expect(updatedUsers.find((u: { username: string }) => u.username === ownerUsername).tax_code).toBe('TEST000000000003');
+    expect(updatedUsers.find((u: { username: string }) => u.username === ownerUsername).tax_code).toBe(CF_3);
     expect(updatedUsers.find((u: { username: string }) => u.username === operatorUsername).name).toBe('Marco Test');
-    expect(updatedUsers.find((u: { username: string }) => u.username === operatorUsername).tax_code).toBe('TEST000000000002');
+    expect(updatedUsers.find((u: { username: string }) => u.username === operatorUsername).tax_code).toBe(CF_2);
     const operatorUpdate = await request.put(`${API_BASE}/api/users.php/${operatorId}`, {
       headers: ownerHeaders,
       data: { name: 'Marco Test', email: `${operatorUsername}@example.test`, username: operatorUsername, role: 'OPERATORE' },
     });
     expect((await operatorUpdate.json()).success).toBe(true);
     const afterUpdate = await (await request.get(`${API_BASE}/api/users.php`, { headers: ownerHeaders })).json();
-    expect(afterUpdate.find((u: { username: string }) => u.username === operatorUsername).tax_code).toBe('TEST000000000002');
+    expect(afterUpdate.find((u: { username: string }) => u.username === operatorUsername).tax_code).toBe(CF_2);
     const accountUpdate = await request.put(`${API_BASE}/api/users.php/${owner.user.id}`, {
       headers: ownerHeaders,
-      data: { name: 'Laura Aggiornata', email: `${ownerUsername}@example.test`, username: ownerUsername, role: 'GESTORE', is_billing_owner: true, tax_code: 'TEST000000000004' },
+      data: { name: 'Laura Aggiornata', email: `${ownerUsername}@example.test`, username: ownerUsername, role: 'GESTORE', is_billing_owner: true, tax_code: CF_4 },
     });
     expect((await accountUpdate.json()).success).toBe(true);
     const afterAccountUpdate = await (await request.get(`${API_BASE}/api/gyms.php`, { headers: ownerHeaders })).json();
-    expect(afterAccountUpdate[0].manager_cf).toBe('TEST000000000004');
+    expect(afterAccountUpdate[0].manager_cf).toBe(CF_4);
     const activityOnly = await request.put(`${API_BASE}/api/gyms.php/${owner.user.gym_id}`, {
       headers: ownerHeaders, data: { ...details, city: 'Torino' },
     });
     expect((await activityOnly.json()).success).toBe(true);
     const afterActivityOnly = await (await request.get(`${API_BASE}/api/gyms.php`, { headers: ownerHeaders })).json();
     expect(afterActivityOnly[0].city).toBe('Torino');
-    expect(afterActivityOnly[0].manager_cf).toBe('TEST000000000004');
+    expect(afterActivityOnly[0].manager_cf).toBe(CF_4);
     const transfer = await request.put(`${API_BASE}/api/users.php/${operatorId}`, {
       headers: ownerHeaders,
       data: { name: 'Marco Test', email: `${operatorUsername}@example.test`, username: operatorUsername, role: 'OPERATORE', is_billing_owner: true },
@@ -355,7 +363,7 @@ test('aggiornare la sede non confonde operatore e referente', async ({ request }
 });
 
 test('registrazione palestra: trial attivo e checkout Stripe raggiungibile', async ({ page, request }) => {
-  const suffix = Date.now().toString(36);
+  const suffix = uniqueSuffix();
   const username = `e2e.${suffix}`;
   const password = `E2e-${suffix}-Pwd!`;
 

@@ -86,6 +86,7 @@ class DatabaseManager {
             $this->ensureSettingsSchema();
             $this->ensureSubscriptionPaymentsSchema();
             $this->ensureAdminAuditSchema();
+            $this->ensureComuniSchema();
         } catch (Exception $e) {
             $logger = Logger::getInstance();
             $logger->warning('Schema initialization warning', ['error' => $e->getMessage()]);
@@ -138,17 +139,26 @@ class DatabaseManager {
         if (!in_array('billing_owner_user_id', $gymColumns, true)) {
             $this->pdo->exec('ALTER TABLE gyms ADD COLUMN billing_owner_user_id INT NULL');
         }
-        $this->pdo->exec(
-            "UPDATE gyms g
-             JOIN (
-               SELECT gym_id, MIN(id) AS owner_id
-               FROM users
-               WHERE gym_id IS NOT NULL AND LOWER(role) IN ('operatore', 'operator')
-               GROUP BY gym_id
-             ) owners ON owners.gym_id = g.id
-             SET g.billing_owner_user_id = owners.owner_id
-             WHERE g.billing_owner_user_id IS NULL"
-        );
+        // I backfill girano a ogni richiesta: eseguirli solo se serve evita scansioni e blocchi inutili
+        $needsOwnerBackfill = $this->pdo->query(
+            "SELECT 1 FROM gyms g
+             WHERE g.billing_owner_user_id IS NULL
+               AND EXISTS (SELECT 1 FROM users u WHERE u.gym_id = g.id AND LOWER(u.role) IN ('operatore', 'operator'))
+             LIMIT 1"
+        )->fetchColumn() !== false;
+        if ($needsOwnerBackfill) {
+            $this->pdo->exec(
+                "UPDATE gyms g
+                 JOIN (
+                   SELECT gym_id, MIN(id) AS owner_id
+                   FROM users
+                   WHERE gym_id IS NOT NULL AND LOWER(role) IN ('operatore', 'operator')
+                   GROUP BY gym_id
+                 ) owners ON owners.gym_id = g.id
+                 SET g.billing_owner_user_id = owners.owner_id
+                 WHERE g.billing_owner_user_id IS NULL"
+            );
+        }
         $this->pdo->exec(
             "CREATE TABLE IF NOT EXISTS gym_subscriptions (
               gym_id INT PRIMARY KEY,
@@ -166,6 +176,12 @@ class DatabaseManager {
               CONSTRAINT fk_gym_subscription_gym FOREIGN KEY (gym_id) REFERENCES gyms(id) ON DELETE CASCADE
             ) ENGINE=InnoDB CHARSET=utf8mb4"
         );
+        $needsSubscriptionBackfill = $this->pdo->query(
+            "SELECT 1 FROM gyms g LEFT JOIN gym_subscriptions s ON s.gym_id = g.id WHERE s.gym_id IS NULL LIMIT 1"
+        )->fetchColumn() !== false;
+        if (!$needsSubscriptionBackfill) {
+            return;
+        }
         $this->pdo->exec(
             "INSERT INTO gym_subscriptions (gym_id, trial_start_date, status, plan, current_period_end)
              SELECT g.id,
@@ -215,6 +231,10 @@ class DatabaseManager {
         );
 
         $userColumns = $this->pdo->query("SHOW COLUMNS FROM users")->fetchAll(PDO::FETCH_COLUMN);
+        // Senza indice su gym_id le query FOR UPDATE/DELETE bloccano tutta la tabella e causano deadlock
+        if (!$this->pdo->query("SHOW INDEX FROM users WHERE Key_name = 'idx_users_gym'")->fetch()) {
+            $this->pdo->exec('ALTER TABLE users ADD INDEX idx_users_gym (gym_id)');
+        }
         $gymIdColumn = $this->pdo->query("SHOW COLUMNS FROM users LIKE 'gym_id'")->fetch(PDO::FETCH_ASSOC);
         if ($gymIdColumn && $gymIdColumn['Null'] === 'NO') {
             $this->pdo->exec('ALTER TABLE users MODIFY gym_id INT NULL DEFAULT 1');
@@ -398,5 +418,58 @@ class DatabaseManager {
               INDEX idx_admin_audit_gym (gym_id, created_at)
             ) ENGINE=InnoDB CHARSET=utf8mb4"
         );
+    }
+
+    private function ensureComuniSchema() {
+        $this->pdo->exec(
+            "CREATE TABLE IF NOT EXISTS comuni (
+              id INT AUTO_INCREMENT PRIMARY KEY,
+              nome VARCHAR(100),
+              provincia CHAR(2),
+              codice_catastale CHAR(4),
+              INDEX (nome)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+        );
+
+        if ($this->pdo->query('SELECT 1 FROM comuni LIMIT 1')->fetchColumn() !== false) {
+            return;
+        }
+
+        $source = dirname(__DIR__, 2) . '/comuni.json';
+        if (!is_readable($source)) {
+            Logger::getInstance()->warning('Comuni table is empty and comuni.json is not readable');
+            return;
+        }
+
+        // Il lock evita doppi caricamenti se più richieste trovano la tabella vuota contemporaneamente
+        $lock = $this->pdo->query("SELECT GET_LOCK('seed_comuni', 30)")->fetchColumn();
+        if ((int)$lock !== 1) {
+            return;
+        }
+        try {
+            if ($this->pdo->query('SELECT 1 FROM comuni LIMIT 1')->fetchColumn() !== false) {
+                return;
+            }
+            $comuni = json_decode((string)file_get_contents($source), true);
+            if (!is_array($comuni)) {
+                throw new \RuntimeException('comuni.json is not valid');
+            }
+            $insert = $this->pdo->prepare('INSERT INTO comuni (nome, provincia, codice_catastale) VALUES (?, ?, ?)');
+            $this->pdo->beginTransaction();
+            foreach ($comuni as $comune) {
+                if (empty($comune['nome']) || empty($comune['sigla']) || empty($comune['codiceCatastale'])) {
+                    continue;
+                }
+                $insert->execute([mb_strtoupper($comune['nome']), $comune['sigla'], $comune['codiceCatastale']]);
+            }
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            Logger::getInstance()->warning('Comuni seeding failed', ['error' => $e->getMessage()]);
+        } finally {
+            $this->pdo->query("SELECT RELEASE_LOCK('seed_comuni')")->fetchColumn();
+        }
     }
 }

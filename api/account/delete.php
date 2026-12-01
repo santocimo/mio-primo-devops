@@ -38,8 +38,7 @@ if ($userId <= 0) {
     account_deletion_fail(401, 'Unauthorized');
 }
 
-try {
-    $pdo = getPDO();
+function delete_account_once(PDO $pdo, int $userId, string $password): bool {
     $pdo->beginTransaction();
 
     $userQuery = $pdo->prepare('SELECT id, gym_id, role, password_hash FROM users WHERE id = ? FOR UPDATE');
@@ -134,17 +133,28 @@ try {
     }
 
     $pdo->commit();
-    echo json_encode(['success' => true, 'activity_deleted' => $deletesActivity]);
-} catch (PDOException $e) {
-    if (isset($pdo) && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    return $deletesActivity;
+}
+
+// MariaDB può abortire una transazione in deadlock: va riprovata dall'inizio
+$maxAttempts = 5;
+for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+    $pdo = null;
+    try {
+        $pdo = getPDO();
+        $deletesActivity = delete_account_once($pdo, $userId, $password);
+        echo json_encode(['success' => true, 'activity_deleted' => $deletesActivity]);
+        exit;
+    } catch (Throwable $e) {
+        if ($pdo && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        $isDeadlock = $e instanceof PDOException && ($e->errorInfo[1] ?? null) === 1213;
+        if ($isDeadlock && $attempt < $maxAttempts) {
+            usleep(random_int(50, 250) * 1000 * $attempt);
+            continue;
+        }
+        error_log('Account deletion failed: ' . $e->getMessage());
+        account_deletion_fail(500, 'Could not complete account deletion');
     }
-    error_log('Account deletion failed: ' . $e->getMessage());
-    account_deletion_fail(500, 'Could not complete account deletion');
-} catch (Throwable $e) {
-    if (isset($pdo) && $pdo->inTransaction()) {
-        $pdo->rollBack();
-    }
-    error_log('Account deletion failed: ' . $e->getMessage());
-    account_deletion_fail(500, 'Could not complete account deletion');
 }

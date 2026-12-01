@@ -1,18 +1,41 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Page, APIRequestContext } from '@playwright/test';
 
-const BASE = 'http://localhost:4200';
-const API_BASE = 'http://localhost:8083';
-const ADMIN_USERNAME = process.env.E2E_ADMIN_USERNAME;
-const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD;
+const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:4200';
+const API_BASE = process.env.E2E_API_BASE_URL ?? 'http://localhost:8083';
+// Codice fiscale fittizio con checksum valido
+const OWNER_CF = 'VRDLGU80A01H501Q';
 
-async function login(page: Page) {
-  test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'Set E2E_ADMIN_USERNAME and E2E_ADMIN_PASSWORD');
+interface TestOwner { username: string; password: string; token: string; gymId: number }
+
+// Registra un titolare con una sede di prova, così i test non dipendono dai dati esistenti.
+async function createOwner(request: APIRequestContext): Promise<TestOwner> {
+  const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const username = `modal.${suffix}`;
+  const password = 'Test-Password123';
+  const registration = await request.post(`${API_BASE}/api/register.php`, { data: {
+    gym_name: `Modal ${suffix}`, gym_category: 'gym', gym_address: 'Via Test 10',
+    gym_city: 'Milano', gym_phone: '0200000000', name: 'Laura', surname: 'Test',
+    codice_fiscale: OWNER_CF, email: `${username}@example.test`, username, password,
+  } });
+  const body = await registration.json();
+  expect(body.success).toBe(true);
+  return { username, password, token: body.token, gymId: body.user.gym_id };
+}
+
+async function deleteOwner(request: APIRequestContext, owner: TestOwner) {
+  await request.post(`${API_BASE}/api/account/delete.php`, {
+    headers: { Authorization: `Bearer ${owner.token}` },
+    data: { password: owner.password, confirmation: 'ELIMINA' },
+  }).catch(() => undefined);
+}
+
+async function login(page: Page, owner: TestOwner) {
   await page.goto(`${BASE}/login`);
   await page.waitForSelector('ion-input', { timeout: 10000 });
   await page.locator('ion-input').first().click();
-  await page.keyboard.type(ADMIN_USERNAME!);
+  await page.keyboard.type(owner.username);
   await page.locator('ion-input').nth(1).click();
-  await page.keyboard.type(ADMIN_PASSWORD!);
+  await page.keyboard.type(owner.password);
   await page.locator('ion-button[type="submit"]').click();
   await page.waitForURL(/\/(contacts|paywall)/, { timeout: 15000 });
 }
@@ -27,31 +50,30 @@ async function openContactsPage(page: Page) {
   await expect(page).toHaveURL(/\/contacts/, { timeout: 10000 });
 }
 
-test('screenshot popup nuovo contatto', async ({ page }) => {
-  await login(page);
+test('screenshot popup nuovo contatto', async ({ page, request }) => {
+  const owner = await createOwner(request);
+  try {
+    await login(page, owner);
 
-  await openContactsPage(page);
-  await page.screenshot({ path: 'test-results/contacts-page.png', fullPage: false });
+    await openContactsPage(page);
+    await page.screenshot({ path: 'test-results/contacts-page.png', fullPage: false });
 
-  const addButton = page.locator('ion-header ion-button:has(ion-icon[name="add-outline"])').first();
-  await addButton.click();
+    const addButton = page.locator('ion-header ion-button:has(ion-icon[name="add-outline"])').first();
+    await addButton.click();
 
-  const modal = page.locator('.modal-sheet');
-  await expect(modal).toBeVisible({ timeout: 5000 });
-  await page.screenshot({ path: 'test-results/contacts-modal.png', fullPage: false });
-  await page.screenshot({ path: 'test-results/contacts-modal-full.png', fullPage: true });
-  await expect(modal.locator('ion-input').first()).toBeVisible();
+    const modal = page.locator('.modal-sheet');
+    await expect(modal).toBeVisible({ timeout: 5000 });
+    await page.screenshot({ path: 'test-results/contacts-modal.png', fullPage: false });
+    await page.screenshot({ path: 'test-results/contacts-modal-full.png', fullPage: true });
+    await expect(modal.locator('ion-input').first()).toBeVisible();
+  } finally {
+    await deleteOwner(request, owner);
+  }
 });
 
 test('modifica contatto mostra i dati facoltativi salvati', async ({ page, request }) => {
-  test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'Set E2E_ADMIN_USERNAME and E2E_ADMIN_PASSWORD');
-  const loginResponse = await request.post(`${API_BASE}/api/auth/login.php`, {
-    data: { username: ADMIN_USERNAME, password: ADMIN_PASSWORD },
-  });
-  expect(loginResponse.ok()).toBeTruthy();
-
-  const loginBody = await loginResponse.json();
-  const token = loginBody.token;
+  const owner = await createOwner(request);
+  const token = owner.token;
   const uniqueSuffix = Date.now();
   const cognome = `MODAL${uniqueSuffix}`;
 
@@ -74,7 +96,7 @@ test('modifica contatto mostra i dati facoltativi salvati', async ({ page, reque
   const contactId = createBody.id;
 
   try {
-    await login(page);
+    await login(page, owner);
     await openContactsPage(page);
 
     const row = page.locator('table.contacts-table tbody tr').filter({ hasText: cognome }).first();
@@ -90,22 +112,14 @@ test('modifica contatto mostra i dati facoltativi salvati', async ({ page, reque
     await request.delete(`${API_BASE}/api/contacts.php/${contactId}`, {
       headers: { Authorization: `Bearer ${token}` },
     }).catch(() => undefined);
+    await deleteOwner(request, owner);
   }
 });
 
 test('accetta contatti minimali e calcola il codice fiscale usando il comune selezionato', async ({ page, request }) => {
-  test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'Set E2E_ADMIN_USERNAME and E2E_ADMIN_PASSWORD');
-  const loginResponse = await request.post(`${API_BASE}/api/auth/login.php`, {
-    data: { username: ADMIN_USERNAME, password: ADMIN_PASSWORD },
-  });
-  expect(loginResponse.ok()).toBeTruthy();
-  const token = (await loginResponse.json()).token;
-  const gymResponse = await request.get(`${API_BASE}/api/gyms?all_categories=1`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  expect(gymResponse.ok()).toBeTruthy();
-  const gyms = await gymResponse.json();
-  const gymId = gyms[0]?.id;
+  const owner = await createOwner(request);
+  const token = owner.token;
+  const gymId = owner.gymId;
   expect(gymId).toBeTruthy();
 
   const minimalContact = await request.post(`${API_BASE}/api/contacts.php`, {
@@ -125,7 +139,7 @@ test('accetta contatti minimali e calcola il codice fiscale usando il comune sel
   const cognome = `ROSSI${uniqueSuffix}`;
 
   try {
-    await login(page);
+    await login(page, owner);
     await openContactsPage(page);
 
     const addButton = page.locator('ion-header ion-button:has(ion-icon[name="add-outline"])').first();
@@ -140,7 +154,7 @@ test('accetta contatti minimali e calcola il codice fiscale usando il comune sel
     await expect(modal.locator('ion-button').last()).toHaveAttribute('aria-disabled', 'true');
     await inputs.nth(0).fill('Mario');
     await inputs.nth(1).fill(cognome);
-    await expect(modal.locator('ion-button').last()).toHaveAttribute('aria-disabled', 'false');
+    await expect(modal.locator('ion-button').last()).not.toHaveAttribute('aria-disabled', 'true');
     await inputs.nth(2).fill('1980-01-01');
 
     await modal.locator('ion-select').click();
@@ -182,5 +196,6 @@ test('accetta contatti minimali e calcola il codice fiscale usando il comune sel
         });
       }
     }
+    await deleteOwner(request, owner);
   }
 });
